@@ -1,0 +1,5 @@
+# 本服务器只使用 Python 3 标准库（http.server / socket / json / urllib），
+# 不需要安装任何第三方依赖。
+#
+# 如果未来加入缩略图、转码等功能，再把依赖写在这里，例如：
+#   mutagen>=1.47

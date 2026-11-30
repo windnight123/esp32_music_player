@@ -1,0 +1,32 @@
+# ---- Build outputs ----
+build/
+test/build/
+test/build_mem/
+managed_components/
+*.bin
+*.elf
+*.map
+
+# ---- Generated sdkconfig (keep sdkconfig.defaults) ----
+sdkconfig
+sdkconfig.old
+test/sdkconfig
+
+# ---- Test / task artifacts ----
+.artifacts/
+esp32_music_player_docs/artifacts/
+
+# ---- Python ----
+__pycache__/
+*.pyc
+*.pyo
+
+# ---- Local secrets (NEVER commit) ----
+main/app_config_local.h
+
+# ---- OS / editor ----
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/

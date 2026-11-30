@@ -1,0 +1,6 @@
+/* 复制本文件为 main/app_config_local.h，填入自己的热点凭据。
+ * app_config_local.h 已被 .gitignore 忽略，不会提交到仓库。 */
+#pragma once
+
+#define APP_WIFI_SSID              "YOUR_WIFI_SSID"
+#define APP_WIFI_PASSWORD          "YOUR_WIFI_PASSWORD"

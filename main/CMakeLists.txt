@@ -1,0 +1,33 @@
+idf_component_register(
+    SRCS
+        "main.c"
+        "wifi_manager.c"
+        "music_http.c"
+        "mp3_decoder.c"
+        "audio_i2s.c"
+        "music_player.c"
+        "command.c"
+        "web_server.c"
+        "sse_server.c"
+        "settings.c"
+        "server_health.c"
+        "player_error.c"
+    INCLUDE_DIRS "."
+    EMBED_FILES "index.html"
+    REQUIRES
+        esp_wifi
+        esp_netif
+        esp_event
+        nvs_flash
+        esp_http_client
+        esp_http_server
+        espressif__cjson
+        esp_driver_i2s
+        esp_driver_gpio
+        esp_timer
+        esp_ringbuf
+        espressif__esp_audio_codec
+        audio_buffer
+        mem_pool
+        audio_proc
+)

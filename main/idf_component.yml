@@ -1,0 +1,6 @@
+dependencies:
+  espressif/esp_audio_codec:
+    version: "2.6.2"
+  # ESP-IDF 6.x 已把内置 json(cJSON) 组件移出，改为组件管理器依赖
+  espressif/cjson:
+    version: "1.7.19"
