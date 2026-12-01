@@ -13,6 +13,16 @@ static inline int16_t sat16(int64_t v)
     return (int16_t)v;
 }
 
+/* Q15 量化饱和：归一化系数可能正好是 1.0（32768），
+ * 直接转 int16_t 会回绕成 -32768，导致该相位系数和变成 -1。 */
+static inline int16_t coef_q15(double v)
+{
+    long q = lrint(v);
+    if (q > 32767) q = 32767;
+    if (q < -32768) q = -32768;
+    return (int16_t)q;
+}
+
 /* fc 是相对采样率的归一化截止频率（cycles/sample）。
  * interp>0 时按多相方式逐相位归一化。 */
 static void build_coef(int16_t *coef, int taps, double fc, int interp)
@@ -43,7 +53,7 @@ static void build_coef(int16_t *coef, int taps, double fc, int interp)
             }
             for (int j = 0; p + j * L < taps; j++) {
                 int idx = p + j * L;
-                coef[idx] = (int16_t)lrint(h[idx] / ps * 32768.0);
+                coef[idx] = coef_q15(h[idx] / ps * 32768.0);
             }
         }
     } else {
@@ -51,7 +61,7 @@ static void build_coef(int16_t *coef, int taps, double fc, int interp)
             sum = 1.0;
         }
         for (int k = 0; k < taps; k++) {
-            coef[k] = (int16_t)lrint(h[k] / sum * 32768.0);
+            coef[k] = coef_q15(h[k] / sum * 32768.0);
         }
     }
 }

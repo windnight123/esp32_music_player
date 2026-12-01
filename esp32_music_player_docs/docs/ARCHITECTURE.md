@@ -151,7 +151,6 @@ IDLE ──play──▶ BUFFERING ──首帧──▶ PLAYING ──pause─�
 - **位深**：8-bit 无符号、24-bit 打包（3 B）、32-bit 分别处理；只检查 `bits_per_sample > 16` 并报不支持。
 - **上混**：单声道在写 PCM 环前 `L=R`。I2S 恒为 16 bit 立体声，WS 周期固定 32 bit。
 - **R1 混合重采样**：8–96 kHz 直通（I2S 动态切时钟）；>96 kHz 反复减半、<8 kHz 反复加倍，再做整数倍 FIR（63 抽头、多相归一）。奇数且 >96 kHz、<250 Hz 不支持。
-  ⚠ **已知缺陷**：Q15 系数在 1.0 处 `int16_t` 回绕（32768 → −32768），插值相位增益变成 −1；2026-11-27 上板用例 `resampler interpolate 2` 抓到，已定位未修（见 DECISIONS Q23）。
 - **注册顺序**：先 `esp_audio_dec_register_default()`，再 `esp_audio_simple_dec_register_default()`，最后 `esp_audio_simple_dec_open()`。缺第二步时 WAV/M4A/OGG 全部 -2（曾经的 bug）。
 - **结束**：`raw.eos=true` + 空输入 flush；eos flush 持续排空而不是固定 4 次。
 

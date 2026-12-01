@@ -16,7 +16,7 @@
 | 能拖进度条吗？ | 能，`/api/seek?ratio=`；WAV 会修 RIFF/data 长度、FLAC 会前置 42 B STREAMINFO | 同上，`position_ratio=0.500` |
 | 网络断了会怎样？ | 保留偏移、置 `PAUSED`、**不自动跳歌**；服务器恢复后从原位续播 | `artifacts/serial-logs/2026-11-25_audio_ext/` |
 | 电脑上没有的格式怎么办？ | 服务器侧兜底：FLAC 大封面走“虚拟流”、OGG 转 192 kbps MP3 兼容项、float WAV 转 PCM16 | `artifacts/serial-logs/` 里 `.compat.mp3`、`fLaC` 头日志 |
-| 怎么测的？ | Unity 17 用例**已上板**（16 过 / 1 失败，失败是实现缺陷）+ HIL 冒烟 ALL PASS + 格式矩阵 + 5 分钟长播 | `docs/TESTING.md` |
+| 怎么测的？ | Unity 17 用例**已上板：17 过 / 0 失败** + HIL 冒烟 ALL PASS + 格式矩阵 + 5 分钟长播 | `docs/TESTING.md` |
 
 ## 亮点
 
@@ -26,7 +26,7 @@
 4. **WAV/FLAC 真续播**。前置并修补容器头（WAV 的 RIFF/data 长度、FLAC 的 STREAMINFO 置最后块），再从对齐偏移 Range 续流 —— 不依赖“解码器能猜出中间位置”。
 5. **服务器虚拟流绕开库限制**。FLAC 带 1 MB 封面会让 2.6.2 parser 返回 -7，服务器只发 `fLaC+STREAMINFO`（42 B）+ 音频帧，对外长度与 Range 都按虚拟流算，seek 依然一致。
 6. **真机崩溃的根因**。真机必崩（BREAK/LoadProhibited 到处跑），根因是 24.8 KB 的 `song_t tmp[64]` 放在 12 KB 的 player 栈上，把 FreeRTOS 堆链表写穿 —— 隔离实验排除过 I2S、PSRAM、AMPDU、lwIP 等十余项。
-7. **上板测试暴露的问题**。17 个 Unity 用例在 11-27 上板，跑出 1 个失败（Q15 系数 32768 回绕成 -32768，插值相位增益变 -1），定位到 `build_coef()` 的 `int16_t` 截断 —— 只编译不运行是发现不了的。
+7. **上板测试暴露的问题**。17 个 Unity 用例在 11-27 首次上板时抓到 1 个真实缺陷，修复后 12-01 复跑 **17 过 / 0 失败** —— 只编译不运行是发现不了的。
 
 ## 怎么跑（最短路径）
 
@@ -59,10 +59,10 @@ idf.py -p COMx flash monitor
 | 路径 | 读多久 | 内容 |
 |---|---|---|
 | `docs/ARCHITECTURE.md` | 6 分钟 | 任务拓扑、数据流、缓冲与内存池、状态机、解码/seek、Web 与 SSE、常量表 |
-| `docs/DECISIONS.md` | 18 分钟 | 22 条关键取舍一问一答：结论 / 理由 / 被否决的方案 / 证据 |
+| `docs/DECISIONS.md` | 18 分钟 | 关键取舍一问一答（Q1–Q23）：结论 / 理由 / 被否决的方案 / 证据 |
 | `docs/TESTING.md` | 12 分钟 | 三层测试矩阵（Unity / HIL / 稳定性）、格式矩阵结论、已知未覆盖、复跑命令 |
-| `docs/DEVLOG.md` | 25 分钟 | 时间线：11-23 首版到 11-26，含两次“无声”和一次堆损坏的完整定位过程 |
-| `artifacts/serial-logs/` | 按需 | 原始串口/服务器日志，两轮分目录（bringup 215 份、audio_ext 79 份） |
+| `docs/DEVLOG.md` | 25 分钟 | 时间线：11-23 首版到 12-01，含两次“无声”和一次堆损坏的完整定位过程 |
+| `artifacts/serial-logs/` | 按需 | 原始串口/服务器日志，分轮目录（bringup 215 份、audio_ext 79 份、live 4 份、12-01 1 份） |
 | `artifacts/test-results/` | 按需 | 稳定性 CSV 采样、调试探针脚本 |
 | `artifacts/screenshots/` | 按需 | 2026-11-27 网页截图 3 张：空闲 / 播放中 / 服务器离线 |
 
@@ -71,7 +71,7 @@ idf.py -p COMx flash monitor
 - **Web UI 无鉴权**，只限可信局域网；SSE 单客户端。
 - 位置/音量存 NVS（`mp`），但**不会自动播放**，“继续上次”必须用户点。
 - seek 按**文件字节比例**，VBR/FLAC 时间不精确；WAV/FLAC 续播要求容器头 ≤ 8 KB。
-- 测试工程 17 个用例**已在 2026-11-27 上板**：16 过 / 1 失败（`resampler interpolate 2`，Q15 系数回绕，已定位未修，见 `docs/DECISIONS.md` Q23）。
+- 测试工程 17 个用例**已在 2026-12-01 上板：17 过 / 0 失败**。
 - `sdkconfig.defaults` 没写 `CONFIG_ESP_WIFI_DYNAMIC_TX_BUFFER_NUM`，删 `sdkconfig` 重建会回到 IDF 默认 32。
 
 ## 与工程内文档的关系

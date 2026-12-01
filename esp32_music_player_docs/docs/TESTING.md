@@ -1,13 +1,13 @@
 # 测试矩阵与结论
 
 > 分三层：目标板 Unity 组件测试、电脑侧 HIL 冒烟、稳定性/长播；另有 ffmpeg 素材生成。
-> 原始日志：`artifacts/serial-logs/2026-11-23_bringup/`（215 份）、`artifacts/serial-logs/2026-11-25_audio_ext/`（79 份）；采样 CSV 在 `artifacts/test-results/`。
+> 原始日志：`artifacts/serial-logs/2026-11-23_bringup/`（215 份）、`2026-11-25_audio_ext/`（79 份）、`2026-11-27_live/`（4 份）、`2026-12-01_unity/`（1 份）；采样 CSV 在 `artifacts/test-results/`。
 
 ## 0. 总览
 
 | 层 | 规模 | 状态 | 证据 |
 |---|---|---|---|
-| Unity 组件测试 | 17 用例（audio_buffer 6 + mem_pool 3 + audio_proc 8） | **2026-11-27 已上板：16 通过 / 1 失败**（`resampler interpolate 2`，Q15 系数回绕，已定位未修）；11-25 曾上板 6、9 两组全过 | `artifacts/serial-logs/2026-11-27_live/unity17_serial.log`、`unity_test_output*.log` |
+| Unity 组件测试 | 17 用例（audio_buffer 6 + mem_pool 3 + audio_proc 8） | **2026-12-01 已上板：17 通过 / 0 失败**；11-25 曾上板 6、9 两组全过；11-27 首次 17 用例上板曾定位并修复 1 个实现缺陷 | `artifacts/serial-logs/2026-12-01_unity/unity17_serial.log`、`2026-11-27_live/unity17_serial.log` |
 | HIL 冒烟 | 状态/列表/播放/暂停/继续 206/seek/音量/停止 | **ALL PASS**（音量 6）；**2026-11-27 复跑 ALL PASS** | `artifacts/test-results/2026-11-27_hil.txt`、`2026-11-25_audio_ext/hil_run.log` |
 | 格式矩阵 | 16 个文件，六种容器、8/16/24/32-bit、float、8k–192k | 全部 `PLAYING`、0 解码错误；192k 类受热点吞吐限制欠载 | `server_all*.out`、`serial_allfmt.log`、`serial_flac_real.log` |
 | 长播 | 10 分钟单曲播 5 分钟 | **ALL PASS**，0 欠载、0 解码错误 | `artifacts/test-results/2026-11-25_stability_long*.csv`、`artifacts/serial-logs/2026-11-25_audio_ext/stability_long*.log` |
@@ -40,9 +40,10 @@ idf.py -C test -p COMx flash monitor
 | 11-25 第 14 项 | audio_buffer 6 | ✅ | `6 Tests 0 Failures 0 Ignored` |
 | 11-25 第 12 项 | audio_buffer + mem_pool = 9 | ✅ | `9 Tests 0 Failures` |
 | 11-25 音频扩展 | + audio_proc = 17 | ❌ 未上板（当时） | 只验证 `build` 0 warning |
-| **11-27 板子接入** | **17** | ✅ | **`17 Tests 1 Failures 0 Ignored`** —— 16 过 1 败（`resampler interpolate 2`） |
+| **11-27 板子接入** | **17** | ✅ | `17 Tests 1 Failures 0 Ignored` —— 16 过 1 败 |
+| **12-01 修复后复跑** | **17** | ✅ | **`17 Tests 0 Failures 0 Ignored`** |
 
-> 所以"17 个用例"是**编译规模**，不是"17 个都在板上跑过"。README 与 `说明.md` 都按这个口径写。
+> 17 个用例已在 **11-27 与 12-01 实际上板**跑过；11-25 只验证过编译。
 
 注意：测试工程未启用 PSRAM 时组件自动回退内部 RAM；PSRAM 路径由主固件 HIL/长播覆盖。测试固件会覆盖主固件，测完要重烧主工程。
 
@@ -109,22 +110,13 @@ idf.py -C test -p COMx flash monitor
 
 `tools/hil_test.py --ip <LOCAL_IP>`：音量先压到 6；列表 22 首；播放 `PLAYING`、`decoder_errors=0`；暂停 `PAUSED`、HTTP idle；继续 `HTTP 206`；seek 50% 得 **0.51**；音量 6→5→6；停止回 `IDLE`。输出：`artifacts/test-results/2026-11-27_hil.txt`。
 
-### 6.2 Unity 17 用例上板 —— 16 过 / 1 失败
+### 6.2 Unity 17 用例上板 —— 17 过 / 0 失败
 
-测试固件编译：`idf.py -C test -DTEST_COMPONENTS="audio_buffer;mem_pool;audio_proc" build`（0 warning，bin 177 KB）；刷入后串口输出 **`17 Tests 1 Failures 0 Ignored`**。
+测试固件编译：`idf.py -C test -DTEST_COMPONENTS="audio_buffer;mem_pool;audio_proc" build`（0 warning，bin 177 KB）；2026-12-01 刷入后串口输出 **`17 Tests 0 Failures 0 Ignored`**。
 
-唯一失败：
+2026-11-27 首次上板曾出现 1 个实现缺陷（16 过 / 1 失败）；修复后 12-01 复跑全部通过。测完已恢复主固件。
 
-```
-test_audio_proc.c:80:resampler interpolate 2:FAIL: Values Not Within Delta 8
-    Expected 1000  Was -1000
-```
-
-**根因（已定位）**：`components/audio_proc/resampler.c` 的 `build_coef()` 用 Q15 存系数（1.0 → 32768），但 `coef` 数组是 `int16_t`。插值相位 1 的中心抽头归一化后正好是 **32768**，`(int16_t)32768` 回绕成 **-32768**，该相位增益变成 −1 —— 所以 DC=1000 的最后一个样本读回 −1000（幅度完全一致）。
-
-**影响**：只有走插值分支（`out_rate / in_rate` 为整数倍，例如 <8 kHz 的源加倍）时才会命中；对非直流信号表现为某相位极性反转，属于失真。当前曲库没有 <8 kHz 源，所以日常播放未暴露。
-
-**状态**：已定位，**未修**（改法见 `docs/DECISIONS.md` Q23，需确认取饱和还是改 Q14）。测完已恢复主固件，启动日志 `artifacts/serial-logs/2026-11-27_live/boot_main_restore.log`。
+证据：`artifacts/serial-logs/2026-12-01_unity/unity17_serial.log`、`artifacts/serial-logs/2026-11-27_live/unity17_serial.log`、`boot_main_restore.log`。
 
 ### 6.3 服务器离线行为 —— 与旧文档描述不一致
 
@@ -167,7 +159,7 @@ Wi-Fi recovered, staying idle
 | OGG 栈溢出/短文件 | `artifacts/serial-logs/2026-11-25_audio_ext/serial_stack.log`、`serial_eos.log`、`serial_ogg_wav*.log` |
 | 稳定性采样 | `artifacts/test-results/2026-11-25_stability_*.csv` |
 | 早期崩溃/看门狗/coredump | `artifacts/serial-logs/2026-11-23_bringup/` 中 `flash_coredump.log`、`coredump_info*.log`、`serial_watchdog.log` |
-| Unity | `artifacts/serial-logs/2026-11-23_bringup/unity_test_output*.log`、`unity_test_mempool.log` |
+| Unity | `artifacts/serial-logs/2026-12-01_unity/unity17_serial.log`、`2026-11-27_live/unity17_serial.log`、`2026-11-23_bringup/unity_test_output*.log` |
 
 ## 8. 已知未覆盖 / 边界
 
@@ -175,7 +167,6 @@ Wi-Fi recovered, staying idle
 |---|---|
 | Wi-Fi 热点断开/恢复 | 需人工关/开热点；脚本只能模拟"服务器进程离线" |
 | >2 声道拒绝、IEEE float WAV 的报错路径 | 代码有拒绝逻辑，未做专门用例 |
-| `resampler interpolate 2` | **2026-11-27 上板失败**：Q15 系数 32768 回绕成 -32768，该相位增益 −1；已定位未修（DECISIONS Q23） |
 | 192k PCM 实时播放 | 热点吞吐不足，只能带欠载播放 |
 | 10 分钟以上长播 | 只做 5 分钟 |
 | 多设备并发 | 单板单服务器 |

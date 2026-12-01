@@ -241,7 +241,18 @@
 2. "自动续播" 只对"已判离线后再点播放"成立（那时走 `deferred play` → `PAUSED` 保留偏移）；
 3. 播放中突失联不会 hold，会跳歌跳到停。
 
-已在 `docs/TESTING.md` §6.3、`docs/DECISIONS.md` Q24 与 `ARCHITECTURE.md` §6 写明，并纠正了 `说明.md` 的旧说法（见 `过程记录.md` 同日条目）。
+已在 `docs/TESTING.md` §6.3、`docs/DECISIONS.md` Q23 与 `ARCHITECTURE.md` §6 写明，并纠正了 `说明.md` 的旧说法（见 `过程记录.md` 同日条目）。
+
+---
+
+## 2026-12-01 · 插值系数 Q15 溢出修复，Unity 17/0
+
+11-27 上板发现的 `resampler interpolate 2` 失败已修复：
+
+- **根因**：插值多相归一化后某相位系数正好为 1.0（32768），`(int16_t)lrint(...)` 回绕成 -32768，该相位系数和从 +1.0 变成 -1.0；抽取路径系数最大 16384，不受影响。
+- **修复**：`components/audio_proc/resampler.c` 新增 `coef_q15()`，Q15 量化饱和到 `[-32768, 32767]`，插值与抽取两条系数生成路径都改用它。
+- **验证**：测试固件复跑 **`17 Tests 0 Failures 0 Ignored`**（`resampler interpolate 2: PASS`）；主固件已烧回，`esp32_music_player.bin = 1,676,464 B`。
+- **证据**：`artifacts/serial-logs/2026-12-01_unity/unity17_serial.log`。
 
 ---
 
@@ -264,3 +275,4 @@
 | 11-26 | 清理与校对（固件 1,676,384 B） | `build_main14.log`、`flash_64k.log` |
 | 11-27 | 整理为展示版文档包 | 本目录 |
 | 11-27 | 板子接入：3 张截图、HIL 复跑、17 用例上板 16/1、离线行为修正 | `2026-11-27_live/`、`screenshots/`、`test-results/2026-11-27_hil.txt` |
+| 12-01 | 插值 Q15 溢出修复；Unity 17/0；主固件 1,676,464 B | `2026-12-01_unity/unity17_serial.log` |
