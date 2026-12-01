@@ -14,7 +14,14 @@ test/sdkconfig
 
 # ---- Test / task artifacts ----
 .artifacts/
-esp32_music_player_docs/artifacts/
+esp32_music_player_docs/artifacts/**
+
+# 例外：仅文档引用的网页截图入库（其它 artifacts 仍忽略）
+!esp32_music_player_docs/artifacts/
+esp32_music_player_docs/artifacts/*
+!esp32_music_player_docs/artifacts/screenshots/
+esp32_music_player_docs/artifacts/screenshots/*
+!esp32_music_player_docs/artifacts/screenshots/*.png
 
 # ---- Python ----
 __pycache__/
