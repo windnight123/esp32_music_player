@@ -25,8 +25,8 @@
 3. **固定块内存池**。4 KB×12 / 8 KB×4 / 16 KB×4 / 32 KB×2 = 208 KB PSRAM，池满回退 heap；`/api/status` 的 `pool_used/pool_free` 可直接观察占用与归零。
 4. **WAV/FLAC 真续播**。前置并修补容器头（WAV 的 RIFF/data 长度、FLAC 的 STREAMINFO 置最后块），再从对齐偏移 Range 续流 —— 不依赖“解码器能猜出中间位置”。
 5. **服务器虚拟流绕开库限制**。FLAC 带 1 MB 封面会让 2.6.2 parser 返回 -7，服务器只发 `fLaC+STREAMINFO`（42 B）+ 音频帧，对外长度与 Range 都按虚拟流算，seek 依然一致。
-6. **拿真根因，不拿表象当结论**。真机必崩（BREAK/LoadProhibited 到处跑）的根因，是 24.8 KB 的 `song_t tmp[64]` 放在 12 KB 的 player 栈上，把 FreeRTOS 堆链表写穿 —— 隔离实验排除过 I2S、PSRAM、AMPDU、lwIP 等十余项。
-7. **测试真的上板跑**。17 个 Unity 用例在 11-27 上板跑出 1 个失败（Q15 系数 32768 回绕成 -32768，插值相位增益变 -1），定位到 `build_coef()` 的 `int16_t` 截断 —— 只编译不运行是发现不了的。
+6. **真机崩溃的根因**。真机必崩（BREAK/LoadProhibited 到处跑），根因是 24.8 KB 的 `song_t tmp[64]` 放在 12 KB 的 player 栈上，把 FreeRTOS 堆链表写穿 —— 隔离实验排除过 I2S、PSRAM、AMPDU、lwIP 等十余项。
+7. **上板测试暴露的问题**。17 个 Unity 用例在 11-27 上板，跑出 1 个失败（Q15 系数 32768 回绕成 -32768，插值相位增益变 -1），定位到 `build_coef()` 的 `int16_t` 截断 —— 只编译不运行是发现不了的。
 
 ## 怎么跑（最短路径）
 
@@ -78,4 +78,4 @@ idf.py -p COMx flash monitor
 
 工程目录（`D:/esp-projects/esp32_music_player/`，工作区 `工程/esp32_music_player` 是目录联接）里的 `说明.md`、`过程记录.md` 是开发期现行文档；本文件夹是面向展示与复盘的整理版。两边同源：**改动以工程内为准，再同步到这里**。
 
-包装信息：所有路径用正斜杠；代码路径以工程目录为根。
+约定：所有路径用正斜杠；代码路径以工程目录为根。
